@@ -84,7 +84,16 @@ makepkg -si
 
 This installs `femme-soule-pet` (about 13 MB, using the system .NET runtime), plus an app-launcher entry and an icon. Start it from your launcher or run `femme-soule-pet`. Uninstall with `sudo pacman -R femme-soule-pet`. `makepkg` rewrites the `pkgver=` line in the PKGBUILD on every build; that change is safe to discard.
 
-**Run from source** (any distro):
+**Other distros:** build and install for your user only (no root), with an app-launcher entry and icon:
+
+```bash
+packaging/linux/install.sh              # build + install to ~/.local (re-run to update)
+packaging/linux/install.sh --uninstall  # remove it again
+```
+
+This installs `~/.local/bin/femme-soule-pet` (about 13 MB, using the system .NET runtime) plus `~/.local/share/applications/femme-soule-pet.desktop`.
+
+**Run from source without installing:**
 
 ```bash
 dotnet run --project src/JiuguiPet/JiuguiPet.csproj
@@ -124,5 +133,5 @@ bind = SUPER, P, exec, /path/to/JiuguiPet   # or: femme-soule-pet
 - **下载方式**：前往 [Releases 页面](https://github.com/mojingjing-git/femme-soule-pet/releases/latest) 下载 `standalone.exe`（独立单文件版，约 75 MB，免安装运行库）或 `lite.exe`（轻量版，约 6.8 MB，需已装 .NET 8 桌面运行时）。
 - **主要互动**：左键单击触发小黄鸭叫、连戳 3 下暴走、双击摸头蹦迪、按住拎起弹簧阻尼甩动并可松手趴在窗口顶边、右键托盘喂酒连招 / 召唤分身（上限 7 只）/ 鼠标穿透 / 全屏自动隐藏 / 调大小与多屏切换。
 - **自动多语言**：中文系统自动显示中文界面，非中文系统自动切换英文界面；也可通过命令行参数 `--lang=en` 或 `--lang=zh` 手动指定。
-- **Linux 支持**：支持 Hyprland（原生 Wayland layer-shell）与 X11（任意 EWMH 窗口管理器，建议配合 picom 等合成器）。需要 .NET 8 SDK、GTK 3 和 gtk-layer-shell，使用 `dotnet run --project src/JiuguiPet/JiuguiPet.csproj` 运行；Arch 用户可在 `packaging/arch` 目录执行 `makepkg -si` 安装原生软件包（命令为 `femme-soule-pet`）。安装 `libayatana-appindicator` 后会显示托盘图标（中键显示/隐藏）；再次启动程序也可显示或隐藏桌宠，`--toggle-click-through` 可关闭鼠标穿透。“开机自动启动”会同时注册 systemd 用户服务与 XDG 自启动项。详见上方英文 Linux 说明。
+- **Linux 支持**：支持 Hyprland（原生 Wayland layer-shell）与 X11（任意 EWMH 窗口管理器，建议配合 picom 等合成器）。需要 .NET 8 SDK、GTK 3 和 gtk-layer-shell，使用 `dotnet run --project src/JiuguiPet/JiuguiPet.csproj` 运行；Arch 用户可在 `packaging/arch` 目录执行 `makepkg -si` 安装原生软件包（命令为 `femme-soule-pet`）；其他发行版可运行 `packaging/linux/install.sh` 安装到 `~/.local`（含应用菜单入口）。安装 `libayatana-appindicator` 后会显示托盘图标（中键显示/隐藏）；再次启动程序也可显示或隐藏桌宠，`--toggle-click-through` 可关闭鼠标穿透。“开机自动启动”会同时注册 systemd 用户服务与 XDG 自启动项。详见上方英文 Linux 说明。
 - **版权声明**：本项目为个人非营利同人作品，与 Alliance Arts 及 WHO YOU 无官方关联。MIT 开源协议仅适用于本项目 C# 源代码，不包含角色形象与音画素材；如版权方有下架要求将第一时间配合处理。
