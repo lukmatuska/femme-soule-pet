@@ -1,0 +1,5 @@
+The MIT license of this package covers the C# source code only.
+
+The character likeness, sprite art and audio are unofficial, non-commercial fan-made
+assets inspired by Femme Soule from PUKEY GODDESS SHOT TRICK (c) Alliance Arts / WHO YOU.
+They are not covered by the MIT license, and no rights to them are granted.

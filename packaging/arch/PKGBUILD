@@ -1,0 +1,51 @@
+# Builds the Linux version of Femme Soule Pet from the git checkout this file lives in.
+# Usage: cd packaging/arch && makepkg -si
+# Only committed changes on the currently checked-out branch are built.
+
+pkgname=femme-soule-pet
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Unofficial fan-made Femme Soule desktop pet (Hyprland / X11)"
+arch=('x86_64')
+url="https://github.com/mojingjing-git/femme-soule-pet"
+license=('MIT' 'LicenseRef-fan-assets')
+depends=('dotnet-runtime' 'gtk3' 'gtk-layer-shell' 'libx11')
+makedepends=('dotnet-sdk' 'git')
+optdepends=('pipewire: poke sound via pw-play'
+            'libpulse: poke sound via paplay'
+            'alsa-utils: poke sound via aplay'
+            'picom: compositor for smooth edges and opacity on X11')
+# Stripping would corrupt the single-file bundle appended to the executable
+options=('!strip' '!debug')
+source=("$pkgname::git+file://$(realpath "$startdir/../..")")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  printf "%s.r%s.g%s" \
+    "$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/JiuguiPet/JiuguiPet.csproj)" \
+    "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd "$pkgname"
+  export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NUGET_PACKAGES="$srcdir/nuget"
+  dotnet restore src/JiuguiPet/JiuguiPet.csproj -r linux-x64 -p:SelfContained=false
+}
+
+build() {
+  cd "$pkgname"
+  export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NUGET_PACKAGES="$srcdir/nuget"
+  # Framework-dependent single file; RollForward=Major lets it run on the current dotnet-runtime
+  dotnet publish src/JiuguiPet/JiuguiPet.csproj -c Release -r linux-x64 --no-self-contained \
+    --no-restore -p:PublishSingleFile=true -o "$srcdir/out"
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 "$srcdir/out/JiuguiPet" "$pkgdir/usr/bin/femme-soule-pet"
+  install -Dm644 packaging/linux/femme-soule-pet.desktop -t "$pkgdir/usr/share/applications"
+  install -Dm644 packaging/linux/femme-soule-pet.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/femme-soule-pet.png"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+  install -Dm644 packaging/arch/fan-assets-notice.txt -t "$pkgdir/usr/share/licenses/$pkgname"
+}

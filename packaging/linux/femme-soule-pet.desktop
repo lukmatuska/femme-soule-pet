@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Femme Soule Pet
+Comment=Fan-made desktop pet (Hyprland / X11)
+Exec=femme-soule-pet
+Icon=femme-soule-pet
+Terminal=false
+Categories=Game;Amusement;
