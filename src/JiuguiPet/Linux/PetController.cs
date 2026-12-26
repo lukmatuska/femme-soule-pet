@@ -2,12 +2,12 @@ using System.Drawing;
 
 namespace JiuguiPet;
 
-/// <summary>Linux/Hyprland controller: same menu and behaviour as the WinForms PetController, minus the tray icon.</summary>
+/// <summary>Linux controller (Hyprland or X11): same menu and behaviour as the WinForms PetController, minus the tray icon.</summary>
 internal sealed class PetController
 {
     private readonly SpriteBank _sprites;
     private readonly PetSettings _settings;
-    private readonly List<Overlay> _overlays = new();
+    private readonly IPetStage _stage;
     private readonly Gtk.Menu _menu;
 
     private readonly PetView _mainPet;
@@ -38,7 +38,7 @@ internal sealed class PetController
 
     public IEnumerable<PetView> AllPets => _clones.Prepend(_mainPet);
 
-    public PetController()
+    public PetController(Func<PetController, IPetStage> createStage)
     {
         _sprites = new SpriteBank();
         _settings = PetSettings.Load();
@@ -55,13 +55,8 @@ internal sealed class PetController
             if (_clones.Count < 2) SpawnClone();
         };
 
-        Gdk.Display display = Gdk.Display.Default;
-        for (int i = 0; i < display.NMonitors; i++)
-        {
-            var ov = new Overlay(display.GetMonitor(i), this);
-            ov.ShowAll();
-            _overlays.Add(ov);
-        }
+        _stage = createStage(this);
+        _stage.Add(_mainPet);
 
         SyncMenuChecks();
         GLib.Timeout.Add(7, OnFrameTick);
@@ -286,11 +281,12 @@ internal sealed class PetController
             Visible = !_manuallyHidden && !_hiddenForFullscreen
         };
         _clones.Add(clone);
+        _stage.Add(clone);
     }
 
     private void ClearClones()
     {
-        foreach (var c in _clones) DamageAll(c.CanvasRect);
+        foreach (var c in _clones) _stage.Remove(c);
         if (_pressedPet != null && _pressedPet != _mainPet) _pressedPet = null;
         _clones.Clear();
     }
@@ -317,7 +313,7 @@ internal sealed class PetController
             if (p.Visible == shouldShow) return;
             p.Visible = shouldShow;
             p.ResetClock();
-            DamageAll(p.CanvasRect);
+            _stage.Update(p, p.CanvasRect);
         });
         UpdateInputRegions();
     }
@@ -328,18 +324,7 @@ internal sealed class PetController
         foreach (var c in _clones) action(c);
     }
 
-    private void DamageAll(Rectangle r)
-    {
-        foreach (var ov in _overlays) ov.Damage(r);
-    }
-
-    private void UpdateInputRegions()
-    {
-        Rectangle[] hits = _settings.ClickThrough
-            ? Array.Empty<Rectangle>()
-            : AllPets.Where(p => p.Visible).Select(p => p.HitRect).ToArray();
-        foreach (var ov in _overlays) ov.UpdateInputRegion(hits);
-    }
+    private void UpdateInputRegions() => _stage.UpdateInput(AllPets, _settings.ClickThrough);
 
     private bool OnFrameTick()
     {
@@ -355,11 +340,7 @@ internal sealed class PetController
         foreach (PetView p in AllPets.ToArray())
         {
             Rectangle before = p.CanvasRect;
-            if (p.Step(_cursor))
-            {
-                DamageAll(before);
-                DamageAll(p.CanvasRect);
-            }
+            if (p.Step(_cursor)) _stage.Update(p, before);
         }
         UpdateInputRegions();
         return true;
@@ -367,6 +348,7 @@ internal sealed class PetController
 
     private bool OnMonitorTick()
     {
+        _stage.KeepOnTop();
         if (_settings.HideOnFullscreen)
         {
             bool fs = NativeMethods.IsForegroundFullscreen();
@@ -384,9 +366,9 @@ internal sealed class PetController
     private PetView? HitTest(Point p) =>
         AllPets.Reverse().FirstOrDefault(pet => pet.Visible && pet.HitRect.Contains(p));
 
-    public void OnButtonPress(Overlay source, Gdk.EventButton e)
+    /// <summary><paramref name="target"/> is the pet whose own window was clicked (X11), or null to hit-test (overlays).</summary>
+    public void OnButtonPress(Point p, Gdk.EventButton e, PetView? target)
     {
-        Point p = source.ToGlobal(e.X, e.Y);
         _cursor = p;
         if (e.Button == 3)
         {
@@ -395,7 +377,7 @@ internal sealed class PetController
         }
         if (e.Button != 1) return;
         bool isDouble = e.Type == Gdk.EventType.TwoButtonPress;
-        PetView? pet = isDouble ? _pressedPet ?? HitTest(p) : HitTest(p);
+        PetView? pet = isDouble ? _pressedPet ?? target ?? HitTest(p) : target ?? HitTest(p);
         if (pet == null) return;
         _pressedPet = pet;
         pet.OnLeftPress(p, isDouble);

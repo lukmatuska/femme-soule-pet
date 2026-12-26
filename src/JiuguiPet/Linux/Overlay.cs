@@ -19,6 +19,58 @@ internal static class LayerShell
     [DllImport(Lib)] public static extern void gtk_layer_set_keyboard_mode(IntPtr window, int mode);
 }
 
+/// <summary>How pets get onto the screen: layer-shell overlays (Wayland) or one window per pet (X11).</summary>
+internal interface IPetStage
+{
+    void Add(PetView pet);
+    void Remove(PetView pet);
+    /// <summary>Pixels, position or visibility changed; <paramref name="before"/> is the previous canvas rect.</summary>
+    void Update(PetView pet, Rectangle before);
+    void UpdateInput(IEnumerable<PetView> pets, bool clickThrough);
+    void KeepOnTop();
+}
+
+/// <summary>Wayland (Hyprland): one <see cref="Overlay"/> per monitor, all pets painted into them.</summary>
+internal sealed class LayerShellStage : IPetStage
+{
+    private readonly List<Overlay> _overlays = new();
+
+    public LayerShellStage(PetController controller)
+    {
+        Gdk.Display display = Gdk.Display.Default;
+        for (int i = 0; i < display.NMonitors; i++)
+        {
+            var ov = new Overlay(display.GetMonitor(i), controller);
+            ov.ShowAll();
+            _overlays.Add(ov);
+        }
+    }
+
+    private void Damage(Rectangle r)
+    {
+        foreach (var ov in _overlays) ov.Damage(r);
+    }
+
+    public void Add(PetView pet) => Damage(pet.CanvasRect);
+    public void Remove(PetView pet) => Damage(pet.CanvasRect);
+
+    public void Update(PetView pet, Rectangle before)
+    {
+        Damage(before);
+        Damage(pet.CanvasRect);
+    }
+
+    public void UpdateInput(IEnumerable<PetView> pets, bool clickThrough)
+    {
+        Rectangle[] hits = clickThrough
+            ? Array.Empty<Rectangle>()
+            : pets.Where(p => p.Visible).Select(p => p.HitRect).ToArray();
+        foreach (var ov in _overlays) ov.UpdateInputRegion(hits);
+    }
+
+    public void KeepOnTop() { } // OVERLAY layer is always on top
+}
+
 /// <summary>
 /// Transparent full-monitor layer-shell surface on the OVERLAY layer. Wayland clients cannot place their
 /// own windows, so every pet is painted into these overlays; the input region is shrunk to the pets'
@@ -53,7 +105,7 @@ internal sealed class Overlay : Gtk.Window
 
         AddEvents((int)(Gdk.EventMask.ButtonPressMask | Gdk.EventMask.ButtonReleaseMask | Gdk.EventMask.PointerMotionMask));
         Drawn += OnDrawn;
-        ButtonPressEvent += (_, a) => _controller.OnButtonPress(this, a.Event);
+        ButtonPressEvent += (_, a) => _controller.OnButtonPress(ToGlobal(a.Event.X, a.Event.Y), a.Event, null);
         ButtonReleaseEvent += (_, a) => _controller.OnButtonRelease(ToGlobal(a.Event.X, a.Event.Y), a.Event.Button);
         MotionNotifyEvent += (_, a) => _controller.OnMotion(ToGlobal(a.Event.X, a.Event.Y));
         Mapped += (_, _) => UpdateInputRegion(Array.Empty<Rectangle>(), force: true);
