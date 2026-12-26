@@ -1,12 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Windows: WinForms + Win32 layered windows. Linux: GTK3 + gtk-layer-shell (Hyprland). -->
+    <LinuxBuild Condition="'$(LinuxBuild)' == '' and '$(OS)' != 'Windows_NT'">true</LinuxBuild>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationIcon>app.ico</ApplicationIcon>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>JiuguiPet</AssemblyName>
     <RootNamespace>JiuguiPet</RootNamespace>
     <Version>1.0.0</Version>
@@ -15,6 +12,30 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(LinuxBuild)' != 'true'">
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(LinuxBuild)' == 'true'">
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(LinuxBuild)' == 'true'">
+    <Compile Remove="Program.cs;PetController.cs;PetWindow.cs;NativeMethods.cs;SpriteBank.cs" />
+    <PackageReference Include="GtkSharp" Version="3.24.24.95" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(LinuxBuild)' != 'true'">
+    <Compile Remove="Linux/**" />
+  </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\assets\sprites_final\*.png"

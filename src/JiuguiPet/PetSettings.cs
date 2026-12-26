@@ -1,5 +1,7 @@
 using System.Text.Json;
+#if !LINUX
 using Microsoft.Win32;
+#endif
 
 namespace JiuguiPet;
 
@@ -29,9 +31,6 @@ internal sealed class PetSettings
     private static readonly string ConfigDir =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JiuguiPet");
     private static readonly string ConfigPath = Path.Combine(ConfigDir, "settings.json");
-
-    private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RunValueName = "JiuguiPet";
 
     public static PetSettings Load()
     {
@@ -70,6 +69,33 @@ internal sealed class PetSettings
         }
     }
 
+#if LINUX
+    // XDG autostart entry (honoured by uwsm/dex/most DEs; plain Hyprland needs an exec-once line instead)
+    private static readonly string AutostartPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "autostart", "JiuguiPet.desktop");
+
+    public static bool IsAutoStartEnabled() => File.Exists(AutostartPath);
+
+    public static void SetAutoStart(bool enable)
+    {
+        try
+        {
+            if (!enable) { File.Delete(AutostartPath); return; }
+            string? exePath = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exePath)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(AutostartPath)!);
+            File.WriteAllText(AutostartPath,
+                $"[Desktop Entry]\nType=Application\nName=Femme Soule Pet\nExec=\"{exePath}\"\nX-GNOME-Autostart-enabled=true\n");
+        }
+        catch
+        {
+            // Ignore filesystem permission issues
+        }
+    }
+#else
+    private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunValueName = "JiuguiPet";
+
     public static bool IsAutoStartEnabled()
     {
         try
@@ -107,4 +133,5 @@ internal sealed class PetSettings
             // Ignore registry permission issues
         }
     }
+#endif
 }
