@@ -108,12 +108,15 @@ internal sealed class PetView
         return changed;
     }
 
-    public void Draw(Cairo.Context cr, int monX, int monY, int scaleFactor)
+    public double Opacity => _settings.Opacity / 255.0;
+
+    /// <param name="applyOpacity">false when the caller applies <see cref="Opacity"/> to the whole window instead</param>
+    public void Draw(Cairo.Context cr, int monX, int monY, int scaleFactor, bool applyOpacity = true)
     {
         if (!Visible) return;
         int cSize = CanvasSize;
         int pSize = Brain.PetSize;
-        double opacity = _settings.Opacity / 255.0;
+        double opacity = applyOpacity ? Opacity : 1.0;
         SpriteStateSpec spec = _sprites.GetState(Brain.State);
 
         cr.Save();

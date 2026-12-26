@@ -93,8 +93,10 @@ internal sealed class X11PetWindow : Gtk.Window
             cr.Operator = Cairo.Operator.Clear;
             cr.Paint();
             cr.Operator = Cairo.Operator.Over;
-            _pet.Draw(cr, r.X, r.Y, 1);
+            // Full alpha here: the shape/input regions keep only >50% opaque pixels, so a faded pet would vanish
+            _pet.Draw(cr, r.X, r.Y, 1, applyOpacity: false);
         }
+        Opacity = _composited ? _pet.Opacity : 1.0;
 
         Move(r.X, r.Y);
         if (!Visible) ShowAll();
