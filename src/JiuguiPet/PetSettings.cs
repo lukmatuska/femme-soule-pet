@@ -70,26 +70,61 @@ internal sealed class PetSettings
     }
 
 #if LINUX
-    // XDG autostart entry (honoured by uwsm/dex/most DEs; plain Hyprland needs an exec-once line instead)
-    private static readonly string AutostartPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "autostart", "JiuguiPet.desktop");
+    // Linux autostart, two ways so it works almost everywhere. Both pass --autostart, which makes a
+    // duplicate start exit quietly instead of toggling the running pet:
+    //  - systemd user unit bound to graphical-session.target (Hyprland's hyprland-session.target, GNOME, KDE, uwsm)
+    //  - XDG autostart entry (Xfce, LXQt, i3 + dex, ...)
+    private const string UnitName = "femme-soule-pet.service";
+    private static readonly string ConfigHome = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    private static readonly string UnitPath = Path.Combine(ConfigHome, "systemd", "user", UnitName);
+    private static readonly string UnitWantsLink = Path.Combine(ConfigHome, "systemd", "user", "graphical-session.target.wants", UnitName);
+    private static readonly string AutostartPath = Path.Combine(ConfigHome, "autostart", "JiuguiPet.desktop");
 
-    public static bool IsAutoStartEnabled() => File.Exists(AutostartPath);
+    public static bool IsAutoStartEnabled() => File.Exists(UnitWantsLink) || File.Exists(AutostartPath);
 
     public static void SetAutoStart(bool enable)
     {
         try
         {
-            if (!enable) { File.Delete(AutostartPath); return; }
+            if (!enable)
+            {
+                Systemctl("disable", UnitName);
+                File.Delete(UnitPath);
+                File.Delete(AutostartPath);
+                Systemctl("daemon-reload");
+                return;
+            }
             string? exePath = Environment.ProcessPath;
             if (string.IsNullOrEmpty(exePath)) return;
+
+            Directory.CreateDirectory(Path.GetDirectoryName(UnitPath)!);
+            File.WriteAllText(UnitPath,
+                "[Unit]\nDescription=Femme Soule desktop pet\nPartOf=graphical-session.target\nAfter=graphical-session.target\n\n" +
+                $"[Service]\nExecStart=\"{exePath.Replace("%", "%%")}\" --autostart\n" +
+                // Restart covers starting before the compositor exported its environment to systemd
+                "Restart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=graphical-session.target\n");
             Directory.CreateDirectory(Path.GetDirectoryName(AutostartPath)!);
             File.WriteAllText(AutostartPath,
-                $"[Desktop Entry]\nType=Application\nName=Femme Soule Pet\nExec=\"{exePath}\"\nX-GNOME-Autostart-enabled=true\n");
+                $"[Desktop Entry]\nType=Application\nName=Femme Soule Pet\nExec=\"{exePath}\" --autostart\nX-GNOME-Autostart-enabled=true\n");
+            Systemctl("daemon-reload");
+            Systemctl("enable", UnitName);
         }
         catch
         {
-            // Ignore filesystem permission issues
+            // Ignore filesystem permission issues / missing systemd (the XDG entry still works)
+        }
+    }
+
+    private static void Systemctl(params string[] args)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.Start("systemctl", new[] { "--user" }.Concat(args));
+            p?.WaitForExit(5000);
+        }
+        catch
+        {
+            // No systemd: XDG autostart only
         }
     }
 #else

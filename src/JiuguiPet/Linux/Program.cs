@@ -13,6 +13,7 @@ internal static class Program
     {
         L10n.InitFromArgs(args);
         bool wantClickThroughToggle = args.Contains("--toggle-click-through");
+        bool autostart = args.Contains("--autostart"); // started by the session: never toggle an already running pet
 
         bool hyprland = HyprlandDesktop.IsAvailable && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
         bool x11 = !hyprland && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"));
@@ -27,6 +28,7 @@ internal static class Program
         // Single instance: an exclusive lock file. A second launch pokes the running one instead:
         //   JiuguiPet                         -> toggle show/hide (there is no tray icon on Linux)
         //   JiuguiPet --toggle-click-through  -> toggle click-through (the only way back once it is on)
+        //   JiuguiPet --autostart             -> exit quietly (used by the systemd unit / XDG autostart entry)
         string runDir = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") ?? Path.GetTempPath();
         string lockPath = Path.Combine(runDir, "jiuguipet.lock");
         string pidPath = Path.Combine(runDir, "jiuguipet.pid");
@@ -37,6 +39,7 @@ internal static class Program
         }
         catch (IOException)
         {
+            if (autostart) return 0;
             if (int.TryParse(File.Exists(pidPath) ? File.ReadAllText(pidPath).Trim() : "", out int pid)
                 && kill(pid, wantClickThroughToggle ? SIGUSR2 : SIGUSR1) == 0)
             {

@@ -11,7 +11,8 @@ url="https://github.com/mojingjing-git/femme-soule-pet"
 license=('MIT' 'LicenseRef-fan-assets')
 depends=('dotnet-runtime' 'gtk3' 'gtk-layer-shell' 'libx11')
 makedepends=('dotnet-sdk' 'git')
-optdepends=('pipewire: poke sound via pw-play'
+optdepends=('libayatana-appindicator: tray icon'
+            'pipewire: poke sound via pw-play'
             'libpulse: poke sound via paplay'
             'alsa-utils: poke sound via aplay'
             'picom: compositor for smooth edges and opacity on X11')

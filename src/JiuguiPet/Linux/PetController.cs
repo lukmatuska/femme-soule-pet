@@ -2,7 +2,7 @@ using System.Drawing;
 
 namespace JiuguiPet;
 
-/// <summary>Linux controller (Hyprland or X11): same menu and behaviour as the WinForms PetController, minus the tray icon.</summary>
+/// <summary>Linux controller (Hyprland or X11): same menu and behaviour as the WinForms PetController.</summary>
 internal sealed class PetController
 {
     private readonly SpriteBank _sprites;
@@ -58,7 +58,11 @@ internal sealed class PetController
         _stage = createStage(this);
         _stage.Add(_mainPet);
 
+        _syncing = true;
+        RebuildScreenMenu();
+        _syncing = false;
         SyncMenuChecks();
+        Tray.TryCreate(_menu, _miHideShow, L10n.T("酒诡桌宠", "Femme Soule Pet"));
         GLib.Timeout.Add(7, OnFrameTick);
         GLib.Timeout.Add(700, OnMonitorTick);
     }
