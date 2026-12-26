@@ -37,7 +37,7 @@ Grab the latest single-file executable from **[GitHub Releases](https://github.c
 
 ---
 
-## Build from Source
+## Build from Source (Windows)
 
 Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows:
 
@@ -57,6 +57,57 @@ dotnet publish src/JiuguiPet/JiuguiPet.csproj -c Release -r win-x64 `
 
 ---
 
+## Linux (Hyprland / X11)
+
+The Linux build is source-only for now. It picks its backend at launch:
+
+- **Hyprland**: native Wayland. The pet is drawn into a transparent layer-shell overlay on each monitor, and clicks outside her pass through to your windows.
+- **X11**: works with any EWMH window manager (i3, KDE/GNOME on X11, Xfce, Openbox, ...). Run a compositor such as `picom` for smooth edges and the opacity setting. Without one she still works, with hard edges.
+- **Other Wayland compositors**: not supported natively. She runs through XWayland and can only perch on X11 windows.
+
+**Requirements:** .NET 8 SDK (newer SDKs work too), GTK 3, `gtk-layer-shell` (Hyprland only), and `pw-play`, `paplay` or `aplay` for the poke sound.
+
+```bash
+# Arch
+sudo pacman -S dotnet-sdk gtk3 gtk-layer-shell
+
+# Debian / Ubuntu
+sudo apt install dotnet-sdk-8.0 libgtk-3-0 libgtk-layer-shell0
+```
+
+**Run:**
+
+```bash
+dotnet run --project src/JiuguiPet/JiuguiPet.csproj
+```
+
+**Publish a self-contained single file** (about 44 MB):
+
+```bash
+dotnet publish src/JiuguiPet/JiuguiPet.csproj -c Release -r linux-x64 \
+  --self-contained true -p:PublishSingleFile=true \
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true \
+  -o dist-linux
+```
+
+**Differences from Windows:**
+
+| | On Linux |
+|---|---|
+| **No tray icon** | Right-click the pet for the full menu. Launching `JiuguiPet` again shows or hides the running pet. |
+| **Click-through** | Once on, the pet can't be right-clicked. Run `JiuguiPet --toggle-click-through` to turn it off. |
+| **Perching** | Drop her with the cursor on a window's top edge. On Hyprland this works on tiled windows too. |
+| **Launch on startup** | Writes `~/.config/autostart/JiuguiPet.desktop`. Plain Hyprland ignores XDG autostart, so add `exec-once = /path/to/JiuguiPet` to `hyprland.conf` instead. |
+| **Settings** | `~/.config/JiuguiPet/settings.json` |
+
+Hyprland keybind to show or hide her:
+
+```ini
+bind = SUPER, P, exec, /path/to/JiuguiPet
+```
+
+---
+
 ## 中文说明（酒诡桌宠）
 
 基于《酒鬼女神的酒诡》（*PUKEY GODDESS SHOT TRICK*）角色「梵·醺儿 / 酒诡」制作的非官方免费同人 Windows 桌面宠物，支持 **Windows 10/11 64 位系统**，独立单文件双击即用。
@@ -64,4 +115,5 @@ dotnet publish src/JiuguiPet/JiuguiPet.csproj -c Release -r win-x64 `
 - **下载方式**：前往 [Releases 页面](https://github.com/mojingjing-git/femme-soule-pet/releases/latest) 下载 `standalone.exe`（独立单文件版，约 75 MB，免安装运行库）或 `lite.exe`（轻量版，约 6.8 MB，需已装 .NET 8 桌面运行时）。
 - **主要互动**：左键单击触发小黄鸭叫、连戳 3 下暴走、双击摸头蹦迪、按住拎起弹簧阻尼甩动并可松手趴在窗口顶边、右键托盘喂酒连招 / 召唤分身（上限 7 只）/ 鼠标穿透 / 全屏自动隐藏 / 调大小与多屏切换。
 - **自动多语言**：中文系统自动显示中文界面，非中文系统自动切换英文界面；也可通过命令行参数 `--lang=en` 或 `--lang=zh` 手动指定。
+- **Linux 支持**：支持 Hyprland（原生 Wayland layer-shell）与 X11（任意 EWMH 窗口管理器，建议配合 picom 等合成器）。需要 .NET 8 SDK、GTK 3 和 gtk-layer-shell，使用 `dotnet run --project src/JiuguiPet/JiuguiPet.csproj` 运行。Linux 下没有托盘图标：再次启动程序即可显示或隐藏桌宠，`--toggle-click-through` 可关闭鼠标穿透。详见上方英文 Linux 说明。
 - **版权声明**：本项目为个人非营利同人作品，与 Alliance Arts 及 WHO YOU 无官方关联。MIT 开源协议仅适用于本项目 C# 源代码，不包含角色形象与音画素材；如版权方有下架要求将第一时间配合处理。

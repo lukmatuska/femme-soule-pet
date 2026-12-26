@@ -3,6 +3,7 @@ src/**/bin/
 src/**/obj/
 dist/
 dist-standalone/
+dist-linux/
 
 # Local preview, promo website, and video production workspace (contains copyrighted BGM & large renders)
 promo-video/
